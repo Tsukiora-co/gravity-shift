@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gravity Shift</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #080b18;
+    color: white;
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    justify-content: center;
+    padding: 20px;
+}
+
+h1 {
+    letter-spacing: 8px;
+    color: #75eaff;
+    text-shadow: 0 0 18px #00bfff;
+}
+
+p { color: #aab5d0; }
+
+canvas {
+    width: 100%;
+    max-width: 900px;
+    border: 1px solid #315477;
+    border-radius: 12px;
+    background: #10172c;
+    box-shadow: 0 0 35px #073b60;
+    touch-action: manipulation;
+}
+
+button {
+    margin-top: 18px;
+    padding: 13px 30px;
+    border: 0;
+    border-radius: 8px;
+    background: #38c9ef;
+    color: #07111f;
+    font-weight: bold;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+#instructions { font-size: 13px; }
+</style>
+</head>
+
+<body>
+
+<h1>GRAVITY SHIFT</h1>
+<p>Flip gravity. Dodge obstacles. Survive.</p>
+
+<canvas id="game" width="900" height="500"></canvas>
+
+<button id="start">START GAME</button>
+<p id="instructions">Press SPACE or click the game to flip gravity.</p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const startButton = document.getElementById("start");
+
+let player, obstacles, score, running, gameOver;
+let frame, spawnTimer,  startTime;
+
+function resetGame() {
+    player = {
+        x: 130,
+        y: 250,
+        radius: 15,
+        gravity: 1
+    };
+
+    obstacles = [];
+    score = 0;
+    frame = 0;
+    spawnTimer = 90;
+    running = true;
+    gameOver = false;
+    startButton.textContent = "RESTART GAME";
+}
+
+function flipGravity() {
+    if (startTime > 0) {
+        startTime--;
+        return;
+    }
+    player.gravity *= -1;
+}
+
+function addObstacle() {
+    const gap = 165;
+    const gapY = 100 + Math.random() * 210;
+
+    obstacles.push({
+        x: 920,
+        width: 35,
+        gapTop: gapY,
+        gapBottom: gapY + gap
+    });
+}
+
+function drawPlayer() {
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#64eaff";
+    ctx.shadowColor = "#00cfff";
+    ctx.shadowBlur = 25;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+}
+
+function drawObstacles() {
+    obstacles.forEach(o => {
+        ctx.fillStyle = "#ff477e";
+        ctx.shadowColor = "#ff205e";
+        ctx.shadowBlur = 15;
+
+        ctx.fillRect(o.x, 0, o.width, o.gapTop);
+        ctx.fillRect(
+            o.x,
+            o.gapBottom,
+            o.width,
+            500 - o.gapBottom
+        );
+
+        ctx.shadowBlur = 0;
+    });
+}
+
+function drawBackground() {
+    ctx.fillStyle = "#10172c";
+    ctx.fillRect(0, 0, 900, 500);
+
+    ctx.strokeStyle = "rgba(100,180,255,0.08)";
+    ctx.lineWidth = 1;
+
+    for (let x = 0; x < 900; x += 45) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 500);
+        ctx.stroke();
+    }
+
+    for (let y = 0; y < 500; y += 45) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(900, y);
+        ctx.stroke();
+    }
+}
+
+function update() {
+    if (!running) return;
+
+    frame++;
+
+    player.y += player.gravity * 2.5;
+
+    spawnTimer++;
+
+    if (spawnTimer > 95) {
+        addObstacle();
+        spawnTimer = 0;
+    }
+
+    obstacles.forEach(o => {
+        o.x -= 4;
+
+        if (!o.counted && o.x + o.width < player.x) {
+            score++;
+            o.counted = true;
+        }
+
+        const hitX =
+            player.x + player.radius > o.x &&
+            player.x - player.radius < o.x + o.width;
+
+        const hitY =
+            player.y - player.radius < o.gapTop ||
+            player.y + player.radius > o.gapBottom;
+
+        if (hitX && hitY) endGame();
+    });
+
+    obstacles = obstacles.filter(o => o.x > -50);
+
+    if (
+        player.y - player.radius < 0 ||
+        player.y + player.radius > 500
+    ) {
+        endGame();
+    }
+}
+
+function endGame() {
+    running = false;
+    gameOver = true;
+    startButton.textContent = "PLAY AGAIN";
+}
+
+function draw() {
+    drawBackground();
+    drawObstacles();
+    drawPlayer();
+
+    ctx.fillStyle = "white";
+    ctx.font = "bold 25px Arial";
+    ctx.fillText("SCORE: " + score, 25, 40);
+
+    ctx.font = "14px Arial";
+    ctx.fillStyle = "#aab5d0";
+    ctx.fillText(
+        player.gravity === 1 ? "GRAVITY: DOWN" : "GRAVITY: UP",
+        25, 68
+    );
+
+    if (gameOver) {
+        ctx.fillStyle = "rgba(5,8,20,0.75)";
+        ctx.fillRect(0, 0, 900, 500);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ff6090";
+        ctx.font = "bold 48px Arial";
+        ctx.fillText("GAME OVER", 450, 225);
+
+        ctx.fillStyle = "white";
+        ctx.font = "22px Arial";
+        ctx.fillText("Final Score: " + score, 450, 270);
+        ctx.textAlign = "left";
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+startButton.addEventListener("click", () => {
+    resetGame();
+});
+
+canvas.addEventListener("pointerdown", flipGravity);
+
+document.addEventListener("keydown", event => {
+    if (event.code === "Space") {
+        event.preventDefault();
+        flipGravity();
+    }
+});
+
+resetGame();
+running = false;
+draw();
+loop();
+</script>
+
+</body>
+</html>
