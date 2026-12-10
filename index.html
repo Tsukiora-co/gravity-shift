@@ -1,271 +1,645 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Gravity Shift</title>
-
 <style>
-* { box-sizing: border-box; }
-
-body {
-    margin: 0;
-    background: #080b18;
-    color: white;
-    font-family: Arial, sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-height: 100vh;
-    justify-content: center;
-    padding: 20px;
-}
-
-h1 {
-    letter-spacing: 8px;
-    color: #75eaff;
-    text-shadow: 0 0 18px #00bfff;
-}
-
-p { color: #aab5d0; }
-
-canvas {
-    width: 100%;
-    max-width: 900px;
-    border: 1px solid #315477;
-    border-radius: 12px;
-    background: #10172c;
-    box-shadow: 0 0 35px #073b60;
-    touch-action: manipulation;
-}
-
-button {
-    margin-top: 18px;
-    padding: 13px 30px;
-    border: 0;
-    border-radius: 8px;
-    background: #38c9ef;
-    color: #07111f;
-    font-weight: bold;
-    font-size: 16px;
-    cursor: pointer;
-}
-
-#instructions { font-size: 13px; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #080b18; color: #fff; font-family: Arial, sans-serif; overflow: hidden; }
+#stage { height: 100%; display: flex; align-items: center; justify-content: center; }
+canvas { display: block; width: min(100vw, 180vh); aspect-ratio: 9 / 5; background: #10172c; border: 1px solid #315477; border-radius: 12px; box-shadow: 0 0 35px #073b60; touch-action: none; user-select: none; }
+.screen { position: fixed; inset: 0; display: none; overflow: auto; padding: 20px; text-align: center; background: radial-gradient(ellipse at 50% 20%, #12224a, #080b18 70%); }
+.screen.on { display: flex; }
+.screen.ov { background: rgba(5, 8, 20, .85); }
+.in { margin: auto; width: 100%; max-width: 560px; }
+h1 { margin: 0 0 6px; letter-spacing: 8px; font-size: clamp(28px, 8vw, 54px); color: #75eaff; text-shadow: 0 0 18px #00bfff; }
+h2 { margin: 0 0 14px; letter-spacing: 4px; color: #75eaff; text-shadow: 0 0 14px #00bfff; }
+h2.bad { color: #ff6090; text-shadow: 0 0 14px #ff205e; }
+p { color: #aab5d0; margin: 6px 0 14px; }
+.eb { color: #fff176; font-weight: bold; }
+.btn { display: block; width: 100%; max-width: 320px; margin: 10px auto 0; padding: 13px 24px; border: 0; border-radius: 8px; background: #38c9ef; color: #07111f; font-weight: bold; font-size: 16px; cursor: pointer; }
+.btn:hover:not(:disabled) { filter: brightness(1.12); }
+.btn.alt { background: transparent; border: 1px solid #38c9ef; color: #75eaff; }
+.btn:disabled { background: #1b2540; color: #667090; border-color: #2a3555; cursor: not-allowed; }
+.btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 14px 0; }
+.card { padding: 14px 10px; border: 1px solid #315477; border-radius: 10px; background: #10172c; }
+.card .btn { margin-top: 8px; padding: 9px; font-size: 14px; }
+.card b { display: block; font-size: 18px; }
+.card small { color: #aab5d0; display: block; margin-top: 4px; }
+.card.done { border-color: #38c9ef; box-shadow: 0 0 14px #073b60; }
+.orb { width: 44px; height: 44px; border-radius: 50%; margin: 0 auto 10px; }
+.screen.glass { background: rgba(5, 8, 20, .7); }
+#victory { background: rgba(5, 8, 20, .55); }
+.sec { grid-column: 1 / -1; text-align: left; color: #75eaff; font-size: 13px; letter-spacing: 2px; margin: 8px 0 0; }
+.pv { display: block; width: 56px; height: 56px; margin: 0 auto 8px; }
+.stats { line-height: 1.8; color: #dfe7ff; }
+.note { color: #fff176; font-weight: bold; }
 </style>
 </head>
-
 <body>
+<div id="stage"><canvas id="game" width="900" height="500"></canvas></div>
 
-<h1>GRAVITY SHIFT</h1>
-<p>Flip gravity. Dodge obstacles. Survive.</p>
+<section class="screen on glass" id="menu"><div class="in">
+  <h1>GRAVITY SHIFT</h1>
+  <p>Flip gravity. Dodge obstacles. Survive.</p>
+  <p>Energy: <span class="eb">0</span></p>
+  <button class="btn" id="bPlay">PLAY STAGES</button>
+  <button class="btn alt" id="bEndless">ENDLESS MODE</button>
+  <button class="btn alt" id="bShop">SKIN SHOP</button>
+  <p style="margin-top:20px;font-size:13px">Press SPACE, click, or tap the game to flip gravity. Esc or P pauses.</p>
+</div></section>
 
-<canvas id="game" width="900" height="500"></canvas>
+<section class="screen glass" id="stages"><div class="in">
+  <h2>SELECT STAGE</h2>
+  <p>Energy: <span class="eb">0</span></p>
+  <div class="grid" id="stageGrid"></div>
+  <button class="btn alt" data-go="menu">BACK</button>
+</div></section>
 
-<button id="start">START GAME</button>
-<p id="instructions">Press SPACE or click the game to flip gravity.</p>
+<section class="screen glass" id="shop"><div class="in">
+  <h2>SKIN SHOP</h2>
+  <p>Energy: <span class="eb">0</span> · Skins are cosmetic only.</p>
+  <div class="grid" id="shopGrid"></div>
+  <button class="btn alt" data-go="menu">BACK</button>
+</div></section>
+
+<section class="screen ov" id="complete"><div class="in">
+  <h2 id="cTitle">STAGE COMPLETE</h2>
+  <div class="stats" id="cStats"></div>
+  <button class="btn" id="cNext">NEXT STAGE</button>
+  <button class="btn alt" id="cReplay">REPLAY</button>
+  <button class="btn alt" data-go="stages">STAGE SELECT</button>
+</div></section>
+
+<section class="screen ov" id="victory"><div class="in">
+  <h2>CAMPAIGN COMPLETE</h2>
+  <div class="stats" id="vStats"></div>
+  <button class="btn" id="vEndless">ENDLESS MODE</button>
+  <button class="btn alt" id="vReplay">REPLAY CAMPAIGN</button>
+  <button class="btn alt" data-go="stages">STAGE SELECT</button>
+  <button class="btn alt" data-go="menu">MAIN MENU</button>
+</div></section>
+
+<section class="screen ov" id="over"><div class="in">
+  <h2 class="bad">GAME OVER</h2>
+  <div class="stats" id="oStats"></div>
+  <button class="btn" id="oRetry">TRY AGAIN</button>
+  <button class="btn alt" id="oBack">STAGE SELECT</button>
+  <button class="btn alt" data-go="menu">MAIN MENU</button>
+</div></section>
+
+<section class="screen ov" id="pause"><div class="in">
+  <h2>PAUSED</h2>
+  <button class="btn" id="pResume">RESUME</button>
+  <button class="btn alt" id="pQuit">QUIT RUN</button>
+</div></section>
 
 <script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-const startButton = document.getElementById("start");
+"use strict";
+const $ = id => document.getElementById(id);
+const cv = $("game"), ctx = cv.getContext("2d"), W = 900, H = 500;
+const KEY = "gravityShift.save.v1";
+const FRAME = 1000 / 60;
 
-let player, obstacles, score, running, gameOver;
-let frame, spawnTimer,  startTime;
-
-function resetGame() {
-    player = {
-        x: 130,
-        y: 250,
-        radius: 15,
-        gravity: 1
-    };
-
-    obstacles = [];
-    score = 0;
-    frame = 0;
-    spawnTimer = 90;
-    running = true;
-    gameOver = false;
-    startButton.textContent = "RESTART GAME";
-}
-
-function flipGravity() {
-    if (startTime > 0) {
-        startTime--;
-        return;
-    }
-    player.gravity *= -1;
-}
-
-function addObstacle() {
-    const gap = 165;
-    const gapY = 100 + Math.random() * 210;
-
-    obstacles.push({
-        x: 920,
-        width: 35,
-        gapTop: gapY,
-        gapBottom: gapY + gap
+/* ---------- Data ---------- */
+const STAGES = [
+  { name: "Orbital Dawn", target: 15, s0: 4.6, s1: 5.3, v0: 2.8, v1: 3.0, g0: 170, g1: 150, e0: 78, e1: 68, bg: "#10172c", grid: "100,180,255", obs: "#ff477e", glow: "#ff205e", decor: 0 },
+  { name: "Toxic Grid",   target: 20, s0: 5.1, s1: 5.7, v0: 2.9, v1: 3.1, g0: 156, g1: 138, e0: 72, e1: 62, bg: "#0b1f1b", grid: "80,255,160",  obs: "#b6ff3c", glow: "#7bd400", decor: 1 },
+  { name: "Violet Rain",  target: 25, s0: 5.5, s1: 6.1, v0: 3.0, v1: 3.2, g0: 144, g1: 128, e0: 66, e1: 58, bg: "#1a1033", grid: "190,130,255", obs: "#c86bff", glow: "#9b30ff", decor: 2 },
+  { name: "Magma Core",   target: 30, s0: 5.9, s1: 6.5, v0: 3.1, v1: 3.3, g0: 134, g1: 118, e0: 60, e1: 52, bg: "#2a0f12", grid: "255,140,70",  obs: "#ff9a3c", glow: "#ff5a00", decor: 3 },
+  { name: "Aurora Void",  target: 40, s0: 6.3, s1: 7.0, v0: 3.2, v1: 3.5, g0: 124, g1: 108, e0: 55, e1: 47, bg: "#07182b", grid: "90,230,255",  obs: "#ff5d7a", glow: "#ff1f4d", decor: 4 }
+];
+/* Movement: the orb moves at a constant vertical speed (c.v, tuned per stage) in the gravity
+   direction. A flip reverses it instantly: no acceleration, momentum, delay or cooldown. */
+const WALL_W = 35, PR = 15, FAIR = 0.65;
+const SECTIONS = ["WARM-UP", "PRESSURE", "FINAL RUN"];
+const SKINS = [
+  { id: "cyan",   name: "Original Cyan", price: 0,  c: "#64eaff", g: "#00cfff" },
+  { id: "purple", name: "Violet Pulse",  price: 15, c: "#c58bff", g: "#9b30ff" },
+  { id: "gold",   name: "Solar Gold",    price: 30, c: "#ffd54a", g: "#ffa800" },
+  { id: "pink",   name: "Neon Pink",     price: 50, c: "#ff5fd2", g: "#ff1fb4" },
+  { id: "ghostie", name: "Ghostie",   price: 0,   c: "#64eaff", g: "#00cfff", ch: true, th: "ghostie" },
+  { id: "alien",   name: "Lil Alien", price: 60,  c: "#c58bff", g: "#9b30ff", ch: true, th: "alien" },
+  { id: "blazey",  name: "Blazey",    price: 90,  c: "#ff9a3c", g: "#ff6a00", ch: true, th: "blazey" },
+  { id: "meowbit", name: "Meowbit",   price: 120, c: "#ff7ad9", g: "#ff1fb4", ch: true, th: "meowbit" }
+];
+/* Character themes are blended over the stage background (a light wash + animated clouds/particles). */
+const THEMES = {
+  ghostie: { name: "Icy Space",     p: "150,235,255", a: "#2fd8ff", b: "#0a2f5a", kind: 0 },
+  alien:   { name: "Alien Galaxy",  p: "190,110,255", a: "#8a3dff", b: "#26084a", kind: 1 },
+  blazey:  { name: "Volcanic Glow", p: "255,140,50",  a: "#ff7a1a", b: "#4a0f00", kind: 2 },
+  meowbit: { name: "Dreamy Galaxy", p: "255,160,225", a: "#ff7ad9", b: "#3a0a45", kind: 3 }
+};
+/* Characters are drawn inside the same 15px radius as the orb hitbox (visual only). */
+const CAT = ["X.......X", "XX.....XX", "XXXXXXXXX", "XEXXXXXEX", "XXXXNXXXX", "XXXXXXXXX", ".XXXXXXX.", "..XX.XX.."];
+const blink = t => t % 3.3 > 3.15;
+const CHAR_DRAW = {
+  ghostie(c, t, g) {
+    c.translate(0, Math.sin(t * 3) * 1.2);
+    const gr = c.createLinearGradient(0, -15, 0, 14); gr.addColorStop(0, "#e4fcff"); gr.addColorStop(1, "#3fd0f5");
+    c.fillStyle = gr; c.beginPath(); c.arc(0, -2, 13, Math.PI, 0); c.lineTo(13, 12);
+    for (let k = 0; k < 3; k++) c.quadraticCurveTo(13 - (k + 0.5) * 26 / 3, 12 + (k % 2 ? -5 : 5) + Math.sin(t * 5 + k * 2) * 2.2, 13 - (k + 1) * 26 / 3, 12);
+    c.closePath(); c.fill(); c.shadowBlur = 0;
+    const ey = -3 + g, ry = blink(t) ? 0.5 : 3;
+    c.fillStyle = "#0b2a44"; [-5, 5].forEach(x => { c.beginPath(); c.ellipse(x, ey, 2.2, ry, 0, 0, 6.283); c.fill(); });
+    c.fillStyle = "#fff"; [-5.8, 4.2].forEach(x => c.fillRect(x, ey - 1.6, 1.2, 1.2));
+    c.fillStyle = "rgba(255,140,200,.45)"; [-8.5, 8.5].forEach(x => { c.beginPath(); c.arc(x, ey + 4.5, 2, 0, 6.283); c.fill(); });
+    c.strokeStyle = "#0b2a44"; c.lineWidth = 1.2; c.beginPath(); c.arc(0, ey + 3.5, 2, 0.2, Math.PI - 0.2); c.stroke();
+  },
+  alien(c, t, g) {
+    const sw = Math.sin(t * 3) * 3;
+    c.strokeStyle = "#c58bff"; c.lineWidth = 1.6;
+    [-1, 1].forEach(d => { c.beginPath(); c.moveTo(d * 5, -9); c.quadraticCurveTo(d * 8 + sw, -15, d * 9 + sw, -17); c.stroke(); });
+    c.fillStyle = "#7dffb0"; [-1, 1].forEach(d => { c.beginPath(); c.arc(d * 9 + sw, -17, 2, 0, 6.283); c.fill(); });
+    const gr = c.createRadialGradient(-3, -5, 2, 0, 1, 15); gr.addColorStop(0, "#d9b3ff"); gr.addColorStop(1, "#8a3dff");
+    c.fillStyle = gr; c.beginPath(); c.ellipse(0, 1, 14, 13, 0, 0, 6.283); c.fill(); c.shadowBlur = 0;
+    const ry = blink(t) ? 0.8 : 5.2, px = Math.sin(t * 1.5), py = -1 + g * 1.8;
+    [-5.5, 5.5].forEach(x => {
+      c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x, -1, 4.4, ry, 0, 0, 6.283); c.fill();
+      if (ry > 2) { c.fillStyle = "#2a0a4a"; c.beginPath(); c.arc(x + px, py, 2.4, 0, 6.283); c.fill(); c.fillStyle = "#fff"; c.fillRect(x + px - 1.2, py - 1.4, 1.1, 1.1); }
     });
+    c.strokeStyle = "#2a0a4a"; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 7, 2.4, 0.3, Math.PI - 0.3); c.stroke();
+  },
+  blazey(c, t, g) {
+    const f1 = Math.sin(t * 9) * 1.6, f2 = Math.sin(t * 7 + 1) * 1.2;
+    const gr = c.createLinearGradient(0, -16, 0, 15); gr.addColorStop(0, "#ffd54a"); gr.addColorStop(0.5, "#ff8a1f"); gr.addColorStop(1, "#ff4d1a");
+    c.fillStyle = gr; c.beginPath(); c.moveTo(f1, -17 - f2);
+    c.bezierCurveTo(7, -9, 14, -3, 13, 5); c.bezierCurveTo(12, 12, 6, 15, 0, 15);
+    c.bezierCurveTo(-6, 15, -12, 12, -13, 5); c.bezierCurveTo(-14, -3, -7, -9 + f2, f1, -17 - f2); c.fill(); c.shadowBlur = 0;
+    c.fillStyle = "rgba(255,240,150,.75)"; c.beginPath(); c.ellipse(0, 7, 7, 6.5 + f2 * 0.3, 0, 0, 6.283); c.fill();
+    const ey = 2 + g * 0.6, ry = blink(t) ? 0.5 : 2.8;
+    c.fillStyle = "#3a0d00"; [-4.5, 4.5].forEach(x => { c.beginPath(); c.ellipse(x, ey, 2, ry, 0, 0, 6.283); c.fill(); });
+    c.fillStyle = "#fff"; [-5.1, 3.9].forEach(x => c.fillRect(x, ey - 1.4, 1.1, 1.1));
+    c.fillStyle = "rgba(255,70,30,.6)"; [-8.5, 8.5].forEach(x => { c.beginPath(); c.arc(x, ey + 3.5, 1.8, 0, 6.283); c.fill(); });
+  },
+  meowbit(c, t) {
+    const px = 3.4, bob = Math.round(Math.sin(t * 3) * 1.5), flick = t % 2.4 > 2.25;
+    c.translate(-4.5 * px, -4 * px + bob);
+    CAT.forEach((row, j) => [...row].forEach((ch, i) => {
+      if (ch === "." || (flick && j === 0 && i === 0)) return;
+      c.fillStyle = ch === "E" ? (blink(t) ? "#ff7ad9" : "#3a0a40") : ch === "N" ? "#ffe0f6" : j >= 5 ? "#e85fc4" : "#ff7ad9";
+      c.fillRect(i * px, j * px, px, px);
+    }));
+  }
+};
+function drawSkin(c2, sk, x, y, r, t, g) {
+  c2.save(); c2.translate(x, y); c2.scale(r / 15, r / 15);
+  c2.shadowColor = sk.g; c2.shadowBlur = 22;
+  if (CHAR_DRAW[sk.id]) CHAR_DRAW[sk.id](c2, t, g);
+  else { c2.beginPath(); c2.arc(0, 0, 15, 0, 6.283); c2.fillStyle = sk.c; c2.fill(); }
+  c2.restore();
 }
+const DECOR = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: Math.random() }));
 
-function drawPlayer() {
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
-    ctx.fillStyle = "#64eaff";
-    ctx.shadowColor = "#00cfff";
-    ctx.shadowBlur = 25;
-    ctx.fill();
-    ctx.shadowBlur = 0;
+/* ---------- Save system ---------- */
+function defSave() {
+  return { v: 1, unlocked: 1, completed: [false, false, false, false, false], best: [0, 0, 0, 0, 0],
+           endlessBest: 0, energy: 0, skins: ["cyan", "ghostie"], skin: "cyan", endless: false };
 }
+function loadSave() {
+  const d = defSave();
+  try {
+    const r = JSON.parse(localStorage.getItem(KEY));
+    if (!r || typeof r !== "object") return d;
+    const num = (v, m) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : m);
+    if (Array.isArray(r.completed)) d.completed = d.completed.map((_, i) => r.completed[i] === true);
+    if (Array.isArray(r.best)) d.best = d.best.map((_, i) => num(r.best[i], 0));
+    d.endlessBest = num(r.endlessBest, 0);
+    d.energy = num(r.energy, 0);
+    if (Array.isArray(r.skins)) d.skins = [...new Set(["cyan", "ghostie", ...r.skins.filter(s => SKINS.some(k => k.id === s))])];
+    if (d.skins.includes(r.skin)) d.skin = r.skin;
+    let u = Math.min(5, Math.max(1, num(r.unlocked, 1)));
+    d.completed.forEach((c, i) => { if (c) u = Math.max(u, Math.min(5, i + 2)); });
+    d.unlocked = u;
+    d.endless = r.endless === true || d.completed[4];
+  } catch (e) { /* missing or corrupted: use defaults */ }
+  return d;
+}
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* storage unavailable */ } }
+let save = loadSave();
+const skin = () => SKINS.find(s => s.id === save.skin) || SKINS[0];
 
-function drawObstacles() {
-    obstacles.forEach(o => {
-        ctx.fillStyle = "#ff477e";
-        ctx.shadowColor = "#ff205e";
-        ctx.shadowBlur = 15;
-
-        ctx.fillRect(o.x, 0, o.width, o.gapTop);
-        ctx.fillRect(
-            o.x,
-            o.gapBottom,
-            o.width,
-            500 - o.gapBottom
-        );
-
-        ctx.shadowBlur = 0;
+/* ---------- Screens ---------- */
+let scr = "menu";
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  scr = id;
+  if (id === "menu" || id === "stages" || id === "shop") idleReset();
+  if (id === "menu") renderMenu();
+  if (id === "stages") renderStages();
+  if (id === "shop") renderShop();
+  refreshEnergy();
+}
+function refreshEnergy() { document.querySelectorAll(".eb").forEach(e => e.textContent = save.energy); }
+function renderMenu() {
+  const b = $("bEndless");
+  b.disabled = !save.endless;
+  b.textContent = save.endless ? "ENDLESS MODE (BEST " + save.endlessBest + ")" : "ENDLESS MODE (COMPLETE STAGE 5)";
+}
+function renderStages() {
+  const g = $("stageGrid"); g.innerHTML = "";
+  STAGES.forEach((s, i) => {
+    const open = i < save.unlocked, d = document.createElement("div");
+    d.className = "card" + (save.completed[i] ? " done" : "");
+    d.innerHTML = "<b>STAGE " + (i + 1) + "</b><small>" + (open ? s.name : "Locked") + "</small><small>Target: " + s.target +
+      (open ? " · Best: " + save.best[i] : "") + "</small>" + (save.completed[i] ? "<small class='note'>Completed</small>" : "");
+    const b = document.createElement("button");
+    b.className = "btn"; b.disabled = !open; b.textContent = open ? "PLAY" : "LOCKED";
+    b.addEventListener("click", () => startRun("stage", i));
+    d.appendChild(b); g.appendChild(d);
+  });
+}
+let previews = [];
+function renderShop() {
+  const g = $("shopGrid"); g.innerHTML = ""; previews = [];
+  [["COLOUR ORBS", false], ["CHARACTERS · each brings its own background", true]].forEach(([title, ch]) => {
+    const h = document.createElement("div"); h.className = "sec"; h.textContent = title; g.appendChild(h);
+    SKINS.filter(s => !!s.ch === ch).forEach(s => {
+      const owned = save.skins.includes(s.id), sel = save.skin === s.id, d = document.createElement("div");
+      d.className = "card" + (sel ? " done" : "");
+      if (ch) {
+        const pv = document.createElement("canvas"); pv.width = pv.height = 64; pv.className = "pv";
+        d.appendChild(pv); previews.push({ cv: pv, s });
+      } else d.insertAdjacentHTML("beforeend", "<div class='orb' style='background:radial-gradient(circle at 35% 35%,#fff," + s.c + " 40%," + s.g + ");box-shadow:0 0 18px " + s.g + "'></div>");
+      d.insertAdjacentHTML("beforeend", "<b>" + s.name + "</b><small>" + (owned ? "Owned" : s.price + " energy") + "</small>" + (ch ? "<small>" + THEMES[s.th].name + "</small>" : ""));
+      const b = document.createElement("button"); b.className = "btn";
+      if (sel) { b.textContent = "SELECTED"; b.disabled = true; }
+      else if (owned) { b.textContent = "SELECT"; b.addEventListener("click", () => { save.skin = s.id; persist(); renderShop(); }); }
+      else {
+        b.textContent = "BUY (" + s.price + ")"; b.disabled = save.energy < s.price;
+        b.addEventListener("click", () => {
+          if (save.energy < s.price) return;
+          save.energy -= s.price; save.skins.push(s.id); save.skin = s.id; persist(); renderShop(); refreshEnergy();
+        });
+      }
+      d.appendChild(b); g.appendChild(d);
     });
+  });
+}
+function drawPreviews() {
+  const t = performance.now() / 1000;
+  previews.forEach(p => { const c2 = p.cv.getContext("2d"); c2.clearRect(0, 0, 64, 64); drawSkin(c2, p.s, 32, 32, 20, t, Math.sin(t) > 0 ? 1 : -1); });
 }
 
-function drawBackground() {
-    ctx.fillStyle = "#10172c";
-    ctx.fillRect(0, 0, 900, 500);
+/* ---------- Game state ---------- */
+let G = { state: "idle", mode: "stage", idx: 0, p: { x: 130, y: 250, r: 15, g: 1 }, obs: [], orbs: [], parts: [], texts: [],
+          score: 0, runE: 0, banked: 0, frame: 0, spawn: 0, ready: 0, lastC: 250, gen: 0, newBest: false, firstEndless: false };
+let bgx = 0;
 
-    ctx.strokeStyle = "rgba(100,180,255,0.08)";
-    ctx.lineWidth = 1;
-
-    for (let x = 0; x < 900; x += 45) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 500);
-        ctx.stroke();
-    }
-
-    for (let y = 0; y < 500; y += 45) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(900, y);
-        ctx.stroke();
-    }
+const lerp = (a, b, r) => a + (b - a) * r;
+function cfg() {
+  if (G.mode === "stage") {
+    const s = STAGES[G.idx], x = Math.min(G.score / s.target, 1) * 3, i = Math.min(2, Math.floor(x));
+    const K = [0, 0.2, 0.65, 1], r = K[i] + (K[i + 1] - K[i]) * (x - i);
+    return Object.assign({}, s, { speed: lerp(s.s0, s.s1, r), v: lerp(s.v0, s.v1, r), gap: lerp(s.g0, s.g1, r), every: Math.round(lerp(s.e0, s.e1, r)), sec: i });
+  }
+  const s = STAGES[4], p = Math.min(G.score, 55), e = Math.min(Math.max(G.score - 55, 0), 65) / 65, th = STAGES[Math.floor(G.score / 10) % 5];
+  // phase 1 (0-55 hurdles) as before; phase 2 (55-120) keeps tightening to hard limits: speed 10.2, orb 4.0, gap 92, interval 36
+  return Object.assign({}, th, { name: "Endless", speed: s.s0 + p * 0.05 + e * 1.15, v: s.v0 + p * 0.011 + e * 0.19, gap: s.g0 - p * 0.44 - e * 8, every: Math.round(s.e0 - p * 0.27 - e * 4), sec: 2 });
 }
-
-function update() {
-    if (!running) return;
-
-    frame++;
-
-    player.y += player.gravity * 2.5;
-
-    spawnTimer++;
-
-    if (spawnTimer > 95) {
-        addObstacle();
-        spawnTimer = 0;
-    }
-
-    obstacles.forEach(o => {
-        o.x -= 4;
-
-        if (!o.counted && o.x + o.width < player.x) {
-            score++;
-            o.counted = true;
-        }
-
-        const hitX =
-            player.x + player.radius > o.x &&
-            player.x - player.radius < o.x + o.width;
-
-        const hitY =
-            player.y - player.radius < o.gapTop ||
-            player.y + player.radius > o.gapBottom;
-
-        if (hitX && hitY) endGame();
-    });
-
-    obstacles = obstacles.filter(o => o.x > -50);
-
-    if (
-        player.y - player.radius < 0 ||
-        player.y + player.radius > 500
-    ) {
-        endGame();
-    }
+/* Largest centre-to-centre gap change that stays fair: a fraction (FAIR) of the distance the orb
+   can travel at its constant speed in the time between two walls. */
+function maxDelta(c) {
+  const T = c.every - (WALL_W + 2 * PR) / c.speed;
+  return Math.min(150, FAIR * c.v * T);
 }
-
+function startRun(mode, idx) {
+  G.gen++;
+  G.mode = mode; G.idx = idx || 0;
+  G.p = { x: 130, y: 250, r: PR, g: 1 };
+  G.obs = []; G.orbs = []; G.parts = []; G.texts = [];
+  G.score = 0; G.runE = 0; G.banked = 0; G.frame = 0; G.lastC = 250; G.lastD = 0; G.hard = 0;
+  G.close = 0; G.won = false; G.doneT = 0; G.sec = 0; G.lvl = 0; G.banner = null; G.firstEndless = false;
+  G.spawn = cfg().every - 20;
+  G.ready = 75; G.state = "ready";
+  show(null);
+}
+function addObstacle(c) {
+  const half = c.gap / 2, md = maxDelta(c), lo = half + 40, hi = H - half - 40;
+  // shift size grows through a stage; after two near-maximum shifts in a row the next one is lighter
+  let f = c.sec === 0 ? 0.3 + Math.random() * 0.3 : c.sec === 1 ? 0.4 + Math.random() * 0.45 : 0.55 + Math.random() * 0.45;
+  if (G.hard >= 2) f = Math.min(f, 0.35 + Math.random() * 0.2);
+  const mag = md * f;
+  // usually switch sides but not always (less predictable); drift back toward the middle near the edges
+  let dir = G.lastD && Math.random() < (c.sec === 2 ? 0.68 : 0.5) ? -G.lastD : (Math.random() < 0.5 ? -1 : 1);
+  if (G.lastC < lo + 30) dir = 1; else if (G.lastC > hi - 30) dir = -1;
+  let ctr = G.lastC + dir * mag;
+  if (ctr < lo || ctr > hi) { dir = -dir; ctr = G.lastC + dir * mag; }
+  ctr = Math.max(lo, Math.min(hi, ctr));
+  G.hard = f > 0.85 ? G.hard + 1 : 0;
+  G.lastD = Math.sign(ctr - G.lastC) || dir;
+  G.obs.push({ x: W + 20, w: WALL_W, top: ctr - half, bot: ctr + half, counted: false, mc: 999 });
+  // energy: only after calmer shifts, close to the straight path between the two gaps
+  if (f < 0.85 && Math.random() < 0.6) {
+    const mid = (G.lastC + ctr) / 2, off = (Math.random() * 2 - 1) * Math.min(30, (c.gap - 30) / 2);
+    G.orbs.push({ x: W + 20 - c.speed * c.every / 2, y: Math.max(50, Math.min(450, mid + off)), r: 11, a: Math.random() * 6 });
+  }
+  G.lastC = ctr;
+}
+function burst(x, y, n, col) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, s = 1 + Math.random() * 3.5;
+    G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 30 + Math.random() * 15, c: col });
+  }
+}
+function idleReset() {
+  G.gen++; G.state = "idle"; G.won = false; G.banner = null;
+  G.obs = []; G.orbs = []; G.parts = []; G.texts = []; G.p = { x: 130, y: 250, r: PR, g: 1 };
+}
+function trail(sk, p, c) {
+  const r = Math.random, o = { x: p.x - 8 - r() * 6, y: p.y + (r() - 0.5) * 10, vx: -c.speed * 0.6 - r() * 0.6, vy: 0, l: 26, f: 26, s: 3, k: "c", c: sk.c };
+  if (sk.id === "ghostie") { o.vy = -0.25; o.s = 2 + r() * 3; o.c = "rgba(170,240,255,.8)"; }
+  else if (sk.id === "alien") { o.vy = (r() - 0.5) * 0.6; o.s = 2 + r() * 2; o.c = r() < 0.5 ? "#c58bff" : "#7dffb0"; if (r() < 0.3) o.k = "s"; }
+  else if (sk.id === "blazey") { o.vy = -0.7 - r() * 0.6; o.s = 2 + r() * 3; o.c = ["#ffd54a", "#ff9a3c", "#ff5a1a"][(r() * 3) | 0]; o.k = "r"; o.l = o.f = 22; }
+  else { o.k = "r"; o.vy = (r() - 0.5) * 0.8; o.c = r() < 0.5 ? "#ff7ad9" : "#ffd1f2"; }
+  G.parts.push(o);
+}
+function confetti() {
+  if (G.parts.length > 400) return;
+  for (let k = 0; k < 2; k++) G.parts.push({ x: Math.random() * W, y: -6, vx: (Math.random() - 0.5) * 1.5, vy: 1.5 + Math.random() * 2.5, l: 260, f: 40, s: 5, k: "r", c: ["#75eaff", "#ff5fd2", "#ffd54a", "#b6ff3c", "#ff9a3c"][(Math.random() * 5) | 0] });
+}
+function flip() {
+  if (G.state !== "run") return;
+  G.p.g *= -1;
+  burst(G.p.x, G.p.y, 6, skin().c);
+}
+function bank() {
+  G.banked = G.runE; save.energy += G.runE; G.runE = 0;
+}
 function endGame() {
-    running = false;
-    gameOver = true;
-    startButton.textContent = "PLAY AGAIN";
+  G.state = "done"; burst(G.p.x, G.p.y, 40, skin().c);
+  bank();
+  if (G.mode === "stage") { if (G.score > save.best[G.idx]) save.best[G.idx] = G.score; }
+  else if (G.score > save.endlessBest) { save.endlessBest = G.score; }
+  persist();
+  const gen = G.gen;
+  setTimeout(() => { if (G.gen === gen && G.state === "done") showOver(); }, 700);
+}
+function completeStage() {
+  G.state = "done"; G.won = true; G.doneT = 0;
+  for (let k = 0; k < 5; k++) burst(G.p.x + k * 150, 120 + (k % 2) * 260, 24, k % 2 ? "#fff176" : skin().c);
+  bank();
+  const i = G.idx;
+  if (G.score > save.best[i]) save.best[i] = G.score;
+  save.completed[i] = true;
+  save.unlocked = Math.max(save.unlocked, Math.min(5, i + 2));
+  if (i === 4 && !save.endless) { save.endless = true; G.firstEndless = true; }
+  persist();
+  const gen = G.gen;
+  setTimeout(() => { if (G.gen === gen && G.state === "done") showComplete(); }, 1400);
+}
+function showComplete() {
+  const i = G.idx;
+  if (i === 4) { showVictory(); return; }
+  $("cTitle").textContent = "STAGE " + (i + 1) + " COMPLETE";
+  $("cStats").innerHTML = "Hurdles cleared: " + G.score + " / " + STAGES[i].target + "<br>Close calls: " + G.close +
+    "<br>Energy collected: +" + G.banked + "<br>Lifetime energy: <span class='eb'></span>" +
+    (i < 4 ? "<br><span class='note'>Stage " + (i + 2) + " unlocked · " + STAGES[i + 1].target + " hurdles</span>" : (G.firstEndless ? "<br><span class='note'>Endless Mode unlocked!</span>" : "<br>All stages cleared"));
+  const n = $("cNext");
+  n.textContent = i < 4 ? "NEXT STAGE" : "ENDLESS MODE";
+  n.onclick = () => (i < 4 ? startRun("stage", i + 1) : startRun("endless"));
+  $("cReplay").onclick = () => startRun("stage", i);
+  show("complete");
+}
+function showVictory() {
+  const total = save.best.reduce((a, b) => a + b, 0), max = STAGES.reduce((a, s) => a + s.target, 0);
+  $("vStats").innerHTML = "All five stages cleared!<br>Final stage: " + G.score + " / " + STAGES[4].target + " hurdles" +
+    "<br>Campaign score: " + total + " / " + max + " hurdles<br>Close calls this run: " + G.close +
+    "<br>Energy collected: +" + G.banked + "<br>Lifetime energy: <span class='eb'></span>" +
+    "<br><span class='note'>" + (G.firstEndless ? "Endless Mode unlocked!" : "Endless Mode awaits (best " + save.endlessBest + ")") + "</span>";
+  show("victory");
+}
+function showOver() {
+  const st = G.mode === "stage";
+  $("oStats").innerHTML = (st ? "Hurdles: " + G.score + " / " + STAGES[G.idx].target + "<br>Best: " + save.best[G.idx]
+    : "Hurdles: " + G.score + "<br>Best: " + save.endlessBest) + "<br>Close calls: " + G.close +
+    "<br>Energy collected: +" + G.banked + "<br>Lifetime energy: <span class='eb'></span>";
+  $("oRetry").onclick = () => startRun(G.mode, G.idx);
+  $("oBack").textContent = st ? "STAGE SELECT" : "MAIN MENU";
+  $("oBack").onclick = () => show(st ? "stages" : "menu");
+  show("over");
+}
+function pause() { if (G.state === "run" || G.state === "ready") { G.prev = G.state; G.state = "paused"; show("pause"); } }
+function resume() { if (G.state === "paused") { G.state = G.prev || "run"; show(null); } }
+function quitRun() { G.gen++; G.state = "idle"; bank(); persist(); show(G.mode === "stage" ? "stages" : "menu"); }
+
+/* ---------- Update ---------- */
+function fx() {
+  G.parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.l--; });
+  G.parts = G.parts.filter(p => p.l > 0);
+  G.texts.forEach(t => { t.y -= 0.8; t.l--; });
+  G.texts = G.texts.filter(t => t.l > 0);
+}
+function step() {
+  if (G.state === "paused" || G.state === "idle") { bgx += 0.4; return; }
+  fx();
+  if (G.banner && --G.banner.l <= 0) G.banner = null;
+  if (G.state === "ready") { bgx += 1; if (--G.ready <= 0) G.state = "run"; return; }
+  if (G.state === "done") { G.doneT++; if (scr === "victory") confetti(); return; }
+  if (G.state !== "run") return;
+  const c = cfg(), p = G.p;
+  G.frame++; bgx += c.speed * 0.5;
+  if (G.mode === "stage") {
+    if (c.sec !== G.sec) { G.sec = c.sec; G.banner = { t: SECTIONS[c.sec], l: 100 }; }
+  } else if (Math.floor(G.score / 5) !== G.lvl) {
+    G.lvl = Math.floor(G.score / 5); G.banner = { t: "LEVEL " + (G.lvl + 1), l: 80 };
+  }
+  p.y += p.g * c.v;
+  const sk = skin();
+  if (sk.ch && G.frame % 2 === 0 && G.parts.length < 260) trail(sk, p, c);
+  if (++G.spawn > c.every) { addObstacle(c); G.spawn = 0; }
+  for (const o of G.obs) {
+    o.x -= c.speed;
+    const hitX = p.x + p.r > o.x && p.x - p.r < o.x + o.w;
+    if (hitX) {
+      if (p.y - p.r < o.top || p.y + p.r > o.bot) { endGame(); return; }
+      o.mc = Math.min(o.mc, p.y - p.r - o.top, o.bot - (p.y + p.r));
+    }
+    if (!o.counted && o.x + o.w < p.x - p.r) {
+      o.counted = true; G.score++;
+      if (o.mc < 6) { G.close++; G.texts.push({ x: p.x + 30, y: p.y - 20, t: "CLOSE!", l: 45 }); burst(p.x, p.y, 8, "#fff"); }
+    }
+  }
+  G.obs = G.obs.filter(o => o.x > -60);
+  G.orbs.forEach(e => { e.x -= c.speed; e.a += 0.08; });
+  G.orbs = G.orbs.filter(e => {
+    if (Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
+      G.runE++; burst(e.x, e.y, 14, "#fff176"); G.texts.push({ x: e.x, y: e.y - 10, t: "+1", l: 40 });
+      return false;
+    }
+    return e.x > -30;
+  });
+  if (p.y - p.r < 0 || p.y + p.r > H) { endGame(); return; }
+  if (G.mode === "stage" && G.score >= STAGES[G.idx].target) completeStage();
 }
 
+/* ---------- Drawing ---------- */
+function drawBackground(c) {
+  ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H);
+  const th = THEMES[skin().th];
+  if (th) { const wg = ctx.createLinearGradient(0, 0, 0, H); wg.addColorStop(0, th.a); wg.addColorStop(1, th.b); ctx.globalAlpha = 0.2; ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  ctx.strokeStyle = "rgba(" + c.grid + ",0.09)"; ctx.lineWidth = 1;
+  const ox = -(bgx % 45);
+  for (let x = ox; x < W; x += 45) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 45) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  const t = performance.now() / 1000;
+  if (c.decor === 4) {
+    const cols = ["rgba(80,255,200,.07)", "rgba(120,140,255,.07)", "rgba(255,90,200,.06)"];
+    cols.forEach((col, k) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 46; ctx.beginPath();
+      for (let x = 0; x <= W; x += 30) { const y = 120 + k * 110 + Math.sin(x / 140 + t * (0.6 + k * 0.2) + k) * 40; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+    });
+  }
+  DECOR.forEach(d => {
+    const x = ((d.x - bgx * (0.2 + d.s * 0.6)) % W + W) % W;
+    if (c.decor === 0 || c.decor === 4) {
+      ctx.fillStyle = "rgba(255,255,255," + (0.25 + 0.5 * Math.abs(Math.sin(t * 2 + d.x))) + ")";
+      ctx.fillRect(x, d.y, 1 + d.s * 2, 1 + d.s * 2);
+    } else if (c.decor === 1) {
+      const y = ((d.y - t * (15 + d.s * 30)) % H + H) % H;
+      ctx.strokeStyle = "rgba(120,255,170,.25)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, 3 + d.s * 8, 0, 6.283); ctx.stroke();
+    } else if (c.decor === 2) {
+      const y = (d.y + t * (220 + d.s * 200)) % H;
+      ctx.strokeStyle = "rgba(200,140,255,.35)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 14); ctx.stroke();
+    } else {
+      const y = ((d.y - t * (30 + d.s * 60)) % H + H) % H;
+      ctx.fillStyle = "rgba(255,150,60,.6)"; ctx.fillRect(x, y, 3, 3);
+    }
+  });
+  if (th) themeDecor(th, t);
+}
+function themeDecor(th, t) {
+  for (let k = 0; k < 4; k++) {   // slow glowing clouds
+    const cx = ((k * 260 - bgx * (0.08 + k * 0.02)) % 1100 + 1100) % 1100 - 100, cy = 80 + k * 110 + Math.sin(t * 0.3 + k) * 20;
+    const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 160);
+    rg.addColorStop(0, "rgba(" + th.p + ",.15)"); rg.addColorStop(1, "rgba(" + th.p + ",0)");
+    ctx.fillStyle = rg; ctx.fillRect(cx - 160, cy - 160, 320, 320);
+  }
+  if (th.kind === 2) { const hg = ctx.createLinearGradient(0, H, 0, H - 140); hg.addColorStop(0, "rgba(255,90,20,.2)"); hg.addColorStop(1, "rgba(255,90,20,0)"); ctx.fillStyle = hg; ctx.fillRect(0, H - 140, W, 140); }
+  DECOR.forEach((d, i) => {
+    if (i % 2) return;
+    const x = ((d.x - bgx * (0.15 + d.s * 0.4)) % W + W) % W, tw = 0.3 + 0.5 * Math.abs(Math.sin(t * 2 + i));
+    if (th.kind === 0) {          // drifting ice crystals
+      ctx.fillStyle = "rgba(220,250,255," + tw * 0.8 + ")"; ctx.fillRect(x, (d.y + t * (10 + d.s * 25)) % H, 2 + d.s * 2, 2 + d.s * 2);
+    } else if (th.kind === 1) {   // glowing spores
+      ctx.fillStyle = (i % 4 ? "rgba(200,130,255," : "rgba(125,255,176,") + tw + ")";
+      ctx.beginPath(); ctx.arc(x, ((d.y - t * (8 + d.s * 14)) % H + H) % H, 1.5 + d.s * 2, 0, 6.283); ctx.fill();
+    } else if (th.kind === 2) {   // rising embers
+      ctx.fillStyle = "rgba(255," + (120 + d.s * 100 | 0) + ",40," + tw + ")"; ctx.fillRect(x, ((d.y - t * (40 + d.s * 60)) % H + H) % H, 2 + d.s * 2, 2 + d.s * 2);
+    } else {                      // pixel sparkles
+      const sz = 2 + d.s * 3, y = d.y; ctx.fillStyle = (i % 4 ? "rgba(255,170,230," : "rgba(255,255,255,") + tw + ")";
+      ctx.fillRect(x - sz, y - 0.5, sz * 2, 1); ctx.fillRect(x - 0.5, y - sz, 1, sz * 2);
+    }
+  });
+}
+function drawHud(c) {
+  ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = "bold 25px Arial";
+  ctx.fillText(G.mode === "stage" ? "HURDLES: " + G.score + " / " + c.target : "HURDLES: " + G.score, 25, 40);
+  ctx.font = "14px Arial"; ctx.fillStyle = "#aab5d0";
+  ctx.fillText(G.p.g === 1 ? "GRAVITY: DOWN" : "GRAVITY: UP", 25, 68);
+  ctx.fillStyle = "#fff176"; ctx.fillText("ENERGY: " + G.runE, 25, 90);
+  ctx.textAlign = "right"; ctx.fillStyle = "#aab5d0";
+  ctx.fillText(G.mode === "stage" ? "STAGE " + (G.idx + 1) + " · " + c.name : "ENDLESS MODE", W - 25, 40);
+  ctx.textAlign = "center"; ctx.font = "12px Arial";
+  if (G.mode === "stage") {
+    const x0 = 300, w = 300, y = 14;
+    ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(x0, y, w, 8);
+    ctx.fillStyle = c.obs; ctx.fillRect(x0, y, w * Math.min(1, G.score / c.target), 8);
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    [1 / 3, 2 / 3].forEach(f => ctx.fillRect(x0 + w * f - 1, y - 3, 2, 14));
+    ctx.fillStyle = "#aab5d0"; ctx.fillText(SECTIONS[c.sec], x0 + w / 2, 40);
+  } else { ctx.fillStyle = "#aab5d0"; ctx.fillText("LEVEL " + (Math.floor(G.score / 5) + 1), 450, 22); }
+  if (G.banner) {
+    ctx.globalAlpha = Math.min(1, G.banner.l / 25); ctx.fillStyle = "#fff"; ctx.font = "bold 34px Arial";
+    ctx.fillText(G.banner.t, W / 2, 150); ctx.globalAlpha = 1;
+  }
+  ctx.textAlign = "left";
+}
+function drawFinish() {
+  if (!(G.state === "done" && G.won)) return;
+  const t = G.doneT, a = Math.min(1, t / 20);
+  ctx.strokeStyle = "rgba(255,255,255," + Math.max(0, 0.6 - t / 80) + ")"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(G.p.x, G.p.y, t * 9, 0, 6.283); ctx.stroke();
+  ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.fillStyle = "#75eaff"; ctx.shadowColor = "#00bfff"; ctx.shadowBlur = 20;
+  ctx.font = "bold " + Math.round(36 + 14 * a) + "px Arial"; ctx.fillText("STAGE CLEAR!", W / 2, 240);
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.textAlign = "left";
+}
 function draw() {
-    drawBackground();
-    drawObstacles();
-    drawPlayer();
-
-    ctx.fillStyle = "white";
-    ctx.font = "bold 25px Arial";
-    ctx.fillText("SCORE: " + score, 25, 40);
-
-    ctx.font = "14px Arial";
-    ctx.fillStyle = "#aab5d0";
-    ctx.fillText(
-        player.gravity === 1 ? "GRAVITY: DOWN" : "GRAVITY: UP",
-        25, 68
-    );
-
-    if (gameOver) {
-        ctx.fillStyle = "rgba(5,8,20,0.75)";
-        ctx.fillRect(0, 0, 900, 500);
-
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#ff6090";
-        ctx.font = "bold 48px Arial";
-        ctx.fillText("GAME OVER", 450, 225);
-
-        ctx.fillStyle = "white";
-        ctx.font = "22px Arial";
-        ctx.fillText("Final Score: " + score, 450, 270);
-        ctx.textAlign = "left";
-    }
+  const c = cfg(), p = G.p, sk = skin();
+  drawBackground(c);
+  G.obs.forEach(o => {
+    ctx.fillStyle = c.obs; ctx.shadowColor = c.glow; ctx.shadowBlur = 15;
+    ctx.fillRect(o.x, 0, o.w, o.top); ctx.fillRect(o.x, o.bot, o.w, H - o.bot);
+    ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 2;
+    ctx.strokeRect(o.x, -2, o.w, o.top + 2); ctx.strokeRect(o.x, o.bot, o.w, H - o.bot + 2);
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    ctx.fillRect(o.x, o.top - 4, o.w, 4); ctx.fillRect(o.x, o.bot, o.w, 4);
+  });
+  G.orbs.forEach(e => {
+    const r = e.r + Math.sin(e.a * 2) * 1.5;
+    ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.a);
+    ctx.shadowColor = "#ffe14d"; ctx.shadowBlur = 18; ctx.fillStyle = "#fff176";
+    ctx.fillRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4); ctx.restore();
+  });
+  ctx.shadowBlur = 0;
+  G.parts.forEach(q => {
+    const z = q.s || 3; ctx.globalAlpha = Math.max(0, Math.min(1, q.l / (q.f || 40))); ctx.fillStyle = q.c;
+    if (q.k === "c") { ctx.beginPath(); ctx.arc(q.x, q.y, z / 2, 0, 6.283); ctx.fill(); }
+    else if (q.k === "s") { ctx.fillRect(q.x - z, q.y - 0.5, z * 2, 1); ctx.fillRect(q.x - 0.5, q.y - z, 1, z * 2); }
+    else ctx.fillRect(q.x - z / 2, q.y - z / 2, z, z);
+  });
+  ctx.globalAlpha = 1;
+  if (G.state !== "done" || G.parts.length < 30) drawSkin(ctx, sk, p.x, p.y, p.r, performance.now() / 1000, p.g);
+  ctx.font = "bold 18px Arial"; ctx.textAlign = "center"; ctx.fillStyle = "#fff176";
+  G.texts.forEach(t => ctx.fillText(t.t, t.x, t.y));
+  ctx.textAlign = "left";
+  if (G.state !== "idle") drawHud(c);
+  drawFinish();
+  if (G.state === "ready") {
+    ctx.textAlign = "center"; ctx.fillStyle = "#75eaff"; ctx.font = "bold 40px Arial";
+    ctx.fillText(G.mode === "stage" ? "STAGE " + (G.idx + 1) : "ENDLESS", W / 2, 215);
+    ctx.fillStyle = "#fff"; ctx.font = "22px Arial"; ctx.fillText("GET READY", W / 2, 255);
+    ctx.textAlign = "left";
+  }
 }
 
-function loop() {
-    update();
-    draw();
-    requestAnimationFrame(loop);
+/* ---------- Loop (single rAF chain) ---------- */
+let last = 0, acc = 0, rafId = null;
+function tick(t) {
+  rafId = requestAnimationFrame(tick);
+  if (!last) last = t;
+  acc += Math.min(t - last, 100); last = t;
+  while (acc >= FRAME) { step(); acc -= FRAME; }
+  draw();
+  if (scr === "shop") drawPreviews();
 }
 
-startButton.addEventListener("click", () => {
-    resetGame();
+/* ---------- Events ---------- */
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => show(b.dataset.go)));
+$("bPlay").addEventListener("click", () => show("stages"));
+$("bShop").addEventListener("click", () => show("shop"));
+$("bEndless").addEventListener("click", () => { if (save.endless) startRun("endless"); });
+$("pResume").addEventListener("click", resume);
+$("pQuit").addEventListener("click", quitRun);
+$("vEndless").addEventListener("click", () => startRun("endless"));
+$("vReplay").addEventListener("click", () => startRun("stage", 0));
+cv.addEventListener("pointerdown", e => { e.preventDefault(); flip(); });
+document.addEventListener("keydown", e => {
+  if (e.code === "Space") {
+    if (scr === null) { e.preventDefault(); if (!e.repeat) flip(); }
+  } else if (e.code === "Escape" || e.code === "KeyP") {
+    if (G.state === "paused") resume(); else pause();
+  }
 });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 
-canvas.addEventListener("pointerdown", flipGravity);
-
-document.addEventListener("keydown", event => {
-    if (event.code === "Space") {
-        event.preventDefault();
-        flipGravity();
-    }
-});
-
-resetGame();
-running = false;
-draw();
-loop();
+show("menu");
+if (!rafId) rafId = requestAnimationFrame(tick);
 </script>
-
 </body>
 </html>
